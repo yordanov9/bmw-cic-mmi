@@ -78,6 +78,7 @@ static void deliver_run(struct ap_reorder *r)
         if (!s->used)
             return;
         s->used = false;
+        s->asks = 0;
         r->held--;
         r->next++;
         r->ops.deliver(r->user, s->data, s->len, s->timestamp, seq);
@@ -90,6 +91,7 @@ static void skip_gap(struct ap_reorder *r)
     uint16_t from = r->next;
     unsigned n = 0;
     while (!slot_of(r, r->next)->used) {
+        slot_of(r, r->next)->asks = 0;
         r->next++;
         n++;
     }
@@ -156,6 +158,7 @@ void ap_reorder_put(struct ap_reorder *r, uint16_t seq, uint32_t timestamp, cons
         ahead = 0;
     }
     if (ahead == 0) {
+        slot_of(r, seq)->asks = 0;
         if (r->held)
             r->stats.reordered++;
         r->next++;
@@ -196,6 +199,8 @@ unsigned ap_reorder_missing(struct ap_reorder *r, uint64_t now_ns, unsigned agai
                             uint16_t *seq)
 {
     unsigned n = 0, held = r->held;
+    if (!max_asks)
+        return 0;
     for (uint16_t at = r->next; held; at++) {
         struct slot *s = slot_of(r, at);
         bool ask = false;
